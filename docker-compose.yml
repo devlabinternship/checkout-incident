@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: checkout
+      POSTGRES_USER: checkout
+      POSTGRES_PASSWORD: checkout
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U checkout"]
+      interval: 5s
+      retries: 10
+
+  payment-provider:
+    build:
+      context: .
+      dockerfile: payment-provider-sim/Dockerfile
+    ports:
+      - "9090:9090"
+
+  checkout:
+    build:
+      context: .
+      dockerfile: checkout-service/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/checkout
+      DB_USER: checkout
+      DB_PASSWORD: checkout
+      PAYMENTS_BASE_URL: http://payment-provider:9090
+      JAVA_OPTS: -Xms256m -Xmx256m
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    depends_on:
+      db:
+        condition: service_healthy
+      payment-provider:
+        condition: service_started
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9091:9090"
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus

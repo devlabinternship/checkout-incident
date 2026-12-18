@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: checkout-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/checkout}
+    username: ${DB_USER:checkout}
+    password: ${DB_PASSWORD:checkout}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 30000
+
+payments:
+  base-url: ${PAYMENTS_BASE_URL:http://localhost:9090}
+
+server:
+  port: 8080
+  tomcat:
+    threads:
+      max: 200
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,ping
+  health:
+    db:
+      enabled: false
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+    tags:
+      application: checkout-service
